@@ -71,6 +71,7 @@ button.ghost{border-color:var(--line);color:var(--muted);font-weight:600}
 .field{flex:1;min-width:0;display:flex;align-items:center;border:2px solid var(--ink);border-radius:4px;background:var(--surface);padding:0 12px}
 .field span{font-family:var(--mono);color:var(--muted);font-weight:600}
 .field input{flex:1;min-width:0;border:0;background:transparent;color:var(--ink);font-family:var(--mono);font-size:1.6rem;padding:10px 8px;outline:none}
+.sign{min-width:56px;padding:0 12px;font-family:var(--mono);font-size:1.3rem}
 .hint{font-size:.85rem;color:var(--muted)}
 .err{color:var(--bad);font-size:.9rem;font-weight:600}
 .actions{display:flex;gap:10px;flex-wrap:wrap}
@@ -326,14 +327,14 @@ function home(){
 function start(weights){exam=buildExam(state.len,weights);idx=0;question()}
 
 function question(){
-  const q=exam[idx];locked=false;
+  const q=exam[idx];locked=false;const neg=q.prompt.includes('negativo');
   app.innerHTML=`
   <div class="progress"><span class="eyebrow">Ejercicio ${idx+1} de ${exam.length}</span>
     <div class="dots" aria-hidden="true">${exam.map((_,i)=>`<i class="${i<idx?'done':i===idx?'now':''}"></i>`).join('')}</div></div>
   <article class="tag"><div class="band">${CATS[q.cat].name}</div><div class="q">${q.prompt}</div></article>
   ${state.clock?`<div class="timer"><div class="row"><span class="clock num" id="clock">0 s</span><span class="hint">objetivo: ${q.target} s</span></div></div>`:''}
   <form id="f" class="panel" autocomplete="off">
-    <div class="answer"><label class="field" for="ans"><span>${q.unit==='meses'?'':q.unit==='%'?'':q.unit}</span><input id="ans" inputmode="decimal" enterkeyhint="done" aria-label="Tu respuesta" placeholder="tu cuenta"><span>${q.unit==='%'?'%':q.unit==='meses'?'meses':''}</span></label></div>
+    <div class="answer"><label class="field" for="ans"><span>${q.unit==='meses'?'':q.unit==='%'?'':q.unit}</span><input id="ans" inputmode="decimal" enterkeyhint="done" aria-label="Tu respuesta" placeholder="tu cuenta"><span>${q.unit==='%'?'%':q.unit==='meses'?'meses':''}</span></label>${neg?'<button type="button" class="sign" id="sign" aria-label="Cambiar signo (positivo o negativo)">±</button>':''}</div>
     <p class="err" id="err" hidden></p>
     <div class="actions"><button type="submit" class="primary">Responder</button><button type="button" class="ghost" id="skip">No sé, paso</button></div>
   </form>
@@ -344,6 +345,8 @@ function question(){
   if(clock){let last=-1;const tick=()=>{const t=Math.floor((performance.now()-t0)/1000);if(t!==last){clock.textContent=t+' s';last=t}raf=requestAnimationFrame(tick)};tick()}
   $('#f').onsubmit=e=>{e.preventDefault();if(locked)return;const v=parseNum(inp.value);if(inp.value.trim()===''||isNaN(v)){const er=$('#err');er.hidden=false;er.textContent='No entendí el número. Probá con 35.000, 35k o 19,4.';return}answer(v)};
   $('#skip').onclick=()=>{if(!locked)answer(null)};
+  const sign=$('#sign');
+  if(sign){sign.onmousedown=e=>e.preventDefault();sign.onclick=()=>{if(locked)return;const v=inp.value.trim();inp.value=/^[-−]/.test(v)?v.replace(/^[-−]\s*/,''):'−'+v;inp.focus()}}
 }
 
 function answer(v){
