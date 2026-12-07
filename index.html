@@ -105,6 +105,7 @@ button.ghost{border-color:var(--line);color:var(--muted);font-weight:600}
 details summary{cursor:pointer;font-weight:700;color:var(--red);font-size:.95rem}
 details[open] summary{margin-bottom:8px}
 .idea{margin-bottom:10px}
+.ask{display:inline-block;margin-top:12px;font-weight:700;color:var(--ink);text-decoration:underline;text-decoration-color:var(--red);text-underline-offset:3px}
 .hist{font-size:.9rem;display:flex;flex-direction:column;gap:4px}
 @media (max-width:420px){.stats{grid-template-columns:1fr 1fr 1fr}.cat{grid-template-columns:6em 1fr auto}.tag .q{font-size:1.12rem}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -210,7 +211,12 @@ const G={
   const s=[`La plata se queda con vos, en promedio, (${n}+1)/2 = ${fmt(w,1)} meses.`,`Ahorro ≈ ${fmt(w,1)} × ${m}% = ${fmt(w*m,1)}%.`,`Como es descontar (no sumar), el valor real es un poco menor: exacto ${fmt(ans,1)}%.`,`Decisión: si el descuento por pagar contado es mayor a ${fmt(ans,0)}%, pagá contado. Si es menor, conviene la tarjeta.`];
   return{cat:'inflacion',prompt:`<b>${n} cuotas sin interés</b> (la primera el mes que viene), inflación <b>${m}% mensual</b>. ¿Qué % de descuento contado equivale?`,unit:'%',ans,target:40,tol:{abs:[1,2.5]},steps:s}},
  sueldoReal(){const sv=rnd(8,40);const iv=Math.max(3,sv+pick([-12,-8,-5,5,8,12,15]));const ans=((1+sv/100)/(1+iv/100)-1)*100;
-  const s=[`Aproximá: ${sv}% − ${iv}% = ${sv-iv}%.`,`Corregí: dividí por (1 + inflación) → ${sv-iv} ÷ ${fmt(1+iv/100,2)} ≈ ${fmt(ans,1)}%.`,`Con inflación baja alcanza la resta. Con inflación alta, la resta exagera.`];
+  const S=100+sv,I=100+iv,d=sv-iv;
+  const s=[`Pensalo con números: si antes ganabas $100, ahora ganás $${S}. Lo que antes costaba $100, ahora cuesta $${I}.`,
+   `¿Cuánto podés comprar ahora? ${S} ÷ ${I} ≈ ${fmt(S/I,2)}: el ${fmt(S/I*100,1)}% de lo que comprabas antes. ${d>=0?'Ganaste':'Perdiste'} ≈ ${fmt(Math.abs(ans),1)}%.`,
+   `Atajo rápido: restá ${sv} − ${iv} = ${d}. Ese resultado es una diferencia en pesos de hoy: te ${d>=0?'sobran':'faltan'} $${Math.abs(d)} para comprar lo que antes comprabas con $100.`,
+   `Pero hoy esas cosas no cuestan $100, cuestan $${I}. Para saber qué parte representan esos $${Math.abs(d)}, se dividen por ${I}, no por 100. Por eso se divide por (1 + inflación) = ${fmt(I/100,2)}: ${d} ÷ ${fmt(I/100,2)} ≈ ${fmt(ans,1)}%.`,
+   `Con inflación baja, 1 + inflación es casi 1 y alcanza con restar. Con inflación alta, solo restar exagera la ganancia o la pérdida.`];
   return{cat:'inflacion',prompt:`En el año tu sueldo subió <b>${sv}%</b> y la inflación fue <b>${iv}%</b>. ¿Cuánto ${sv>=iv?'ganaste':'perdiste'} de poder de compra? <span class="hint">(negativo si perdiste)</span>`,unit:'%',ans,target:30,tol:{abs:[.8,2]},steps:s}},
  propina(){const T=rnd(280,1900)*100;const n=pick([3,4,5,6]);const ans=T*1.1/n;const tt=T*1.1;const R=nice(tt);
   const s=[`10% = correr la coma: ${fmt(T/10)}. Total con propina: ${fmt(tt)}.`,`Redondeá ≈ ${fmt(R)}.`,`Dividí: ${fmt(R)} ÷ ${n} ≈ $${fmt(R/n)}. Exacto: $${fmt(ans)}.`,n===4?'÷4 = mitad de la mitad.':n===5?'÷5 = ×2 y correr la coma.':n===6?'÷6 = mitad y después ÷3.':'÷3: buscá un número cercano que sea múltiplo de 3.'];
@@ -238,7 +244,7 @@ const IDEAS={
  duplica:'Atajo de memoria: 72 dividido la tasa = cuántos períodos tarda algo en duplicarse.',
  precioFut:'Primero estimás cuánto suben los precios en total. Después le sumás ese % al precio de hoy.',
  cuotas:'Las cuotas futuras valen menos porque la inflación se las come. Pagar en cuotas sin interés equivale a un descuento.',
- sueldoReal:'Lo que ganaste de verdad es cuánto subió tu sueldo comparado con cuánto subieron los precios.',
+ sueldoReal:'Lo que ganaste de verdad no es cuánto subió tu sueldo, sino cuántas cosas más (o menos) podés comprar con él, ahora que los precios también subieron.',
  propina:'Sumás el 10% a la cuenta y dividís el total entre la cantidad de personas.',
  iva:'Precio con IVA = precio sin IVA × 1,21. Para volver atrás se divide por 1,21. Restar 21% da mal porque ese 21% se calculó sobre el precio más chico.',
  kilo:'Calculás cuántos paquetes así hacen falta para juntar 1 kilo (1.000 g) y multiplicás el precio por esa cantidad.',
@@ -359,12 +365,17 @@ function answer(v){
   const nx=$('#nx');nx.onclick=next;nx.focus();
 }
 
+function askUrl(q){
+  const txt=h=>{const d=document.createElement('div');d.innerHTML=h;return d.textContent.replace(/\s+/g,' ').trim()};
+  const msg=`Estoy practicando cuentas rápidas con un juego. El ejercicio era:\n\n"${txt(q.prompt)}"\n\nMi respuesta: ${q.user===null?'no respondí':fmtAns(q,q.user)}. Resultado exacto: ${fmtAns(q,q.ans)}.\n\nLa explicación que me dio el juego:\n${q.steps.map((s,i)=>`${i+1}. ${txt(s)}`).join('\n')}\n\nNo me terminó de quedar claro. ¿Me lo explicás de forma simple, paso a paso y con un ejemplo? Después quiero hacerte preguntas.`;
+  return 'https://claude.ai/new?q='+encodeURIComponent(msg);
+}
 function itemInner(q,i){
   const err=q.user===null?'—':q.unit==='%'||q.unit==='meses'?(q.user-q.ans>=0?'+':'')+fmt(q.user-q.ans,1)+(q.unit==='%'?' pts':' m'):(q.user-q.ans>=0?'+':'')+fmt((q.user-q.ans)/Math.abs(q.ans)*100,1)+'%';
   const open=q.verdict!=='clavado';
   return `<div class="top"><p class="pq">${i!=null?`<span class="muted">${i+1}.</span> `:''}${q.prompt}</p><span class="chip v-${q.verdict}">${VERD[q.verdict].t}</span></div>
   <div class="cmp"><div><small>Tu respuesta</small><b>${q.user===null?'—':fmtAns(q,q.user)}</b></div><div><small>Exacto</small><b>${fmtAns(q,q.ans)}</b></div><div><small>Desvío · tiempo</small><b>${err} · ${fmt(q.time,1)} s</b><span class="hint">${speedLabel(q,q.time)} (obj. ${q.target} s)</span></div></div>
-  <details ${open?'open':''}><summary>Cómo pensarlo</summary><p class="idea"><b>La idea:</b> ${q.idea}</p><ol class="steps">${q.steps.map(s=>`<li>${s}</li>`).join('')}</ol></details>`;
+  <details ${open?'open':''}><summary>Cómo pensarlo</summary><p class="idea"><b>La idea:</b> ${q.idea}</p><ol class="steps">${q.steps.map(s=>`<li>${s}</li>`).join('')}</ol><a class="ask" href="${askUrl(q)}" target="_blank" rel="noopener">¿No te cerró? Preguntale a Claude ↗</a></details>`;
 }
 
 function results(){
